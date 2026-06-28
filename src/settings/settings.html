@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="../shared/tokens.css" />
+  <style>
+    html, body { width: 100%; height: 100%; background: transparent; font-family: var(--font-body); color: var(--color-text-primary); user-select: none; overflow: hidden; }
+    .shell { position: absolute; inset: 8px; background: linear-gradient(160deg, var(--color-bg-secondary), var(--color-bg-primary)); border: 1px solid var(--color-border-default); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; overflow: hidden; animation: pop var(--duration-slow) var(--easing-spring); }
+    @keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .titlebar { -webkit-app-region: drag; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border-subtle); }
+    .titlebar .logo { width: 26px; height: 26px; }
+    .titlebar h1 { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; flex: 1; }
+    .titlebar .x { -webkit-app-region: no-drag; width: 26px; height: 26px; border: none; background: transparent; color: var(--color-text-muted); cursor: pointer; font-size: 15px; border-radius: var(--radius-full); transition: color var(--duration-fast), background var(--duration-fast), transform var(--duration-fast) var(--easing-spring); }
+    .titlebar .x:hover { color: var(--color-text-primary); background: var(--color-danger); transform: rotate(90deg); }
+
+    .content { flex: 1; overflow-y: auto; padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); }
+    .content::-webkit-scrollbar { width: 6px; }
+    .content::-webkit-scrollbar-thumb { background: var(--color-border-default); border-radius: var(--radius-full); }
+
+    /* 仪表盘：今日环 + 形态/周达标 */
+    .dash { display: flex; gap: var(--space-5); align-items: center; background: var(--color-accent-subtle); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); padding: var(--space-4) var(--space-5); }
+    .ring-wrap { position: relative; width: 96px; height: 96px; flex: 0 0 96px; }
+    .ring-wrap svg { transform: rotate(-90deg); }
+    .ring-wrap .rtrack { fill: none; stroke: var(--color-bg-tertiary); stroke-width: 9; }
+    .ring-wrap .rbar { fill: none; stroke: url(#rg); stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset var(--duration-slow) var(--easing-out); }
+    .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .ring-center .ml { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 800; color: var(--color-accent); line-height: 1; }
+    .ring-center .of { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 2px; }
+    .dash-right { flex: 1; }
+    .stat-big { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 800; color: var(--color-text-primary); line-height: 1; }
+    .stat-big .u { font-size: var(--text-base); font-weight: 600; color: var(--color-text-secondary); margin-left: 2px; }
+    .stat-sub { font-size: var(--text-sm); color: var(--color-text-secondary); margin-top: var(--space-2); }
+    .stat-sub.done { color: var(--color-success); }
+
+    /* 图表 */
+    .card { background: var(--color-bg-secondary); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); padding: var(--space-4) var(--space-5); }
+    .card h2 { font-size: var(--text-sm); color: var(--color-text-secondary); font-weight: 600; margin-bottom: var(--space-3); display: flex; justify-content: space-between; }
+    .card h2 .legend { font-size: var(--text-xs); color: var(--color-text-muted); font-weight: 400; }
+    #chart { width: 100%; height: 96px; display: block; }
+
+    .field { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+    .field label { font-size: var(--text-base); }
+    .field .hint { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 2px; }
+    input[type="number"], input[type="time"] { background: var(--color-bg-tertiary); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); color: var(--color-text-primary); padding: var(--space-2) var(--space-3); font-family: var(--font-mono); font-size: var(--text-base); width: 96px; text-align: center; transition: border-color var(--duration-fast), box-shadow var(--duration-fast); }
+    input:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-subtle); }
+    input[type="time"] { width: 116px; }
+    .pair { display: flex; align-items: center; gap: var(--space-2); }
+    .pair span { color: var(--color-text-muted); }
+    .pair .unit { font-size: var(--text-sm); color: var(--color-text-secondary); }
+
+    .switch { position: relative; width: 44px; height: 24px; flex: 0 0 44px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; inset: 0; background: var(--color-bg-tertiary); border: 1px solid var(--color-border-default); border-radius: var(--radius-full); cursor: pointer; transition: background var(--duration-normal); }
+    .slider::before { content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px; background: var(--color-text-secondary); border-radius: 50%; transition: transform var(--duration-normal) var(--easing-spring), background var(--duration-normal); }
+    .switch input:checked + .slider { background: var(--color-accent); border-color: var(--color-accent); }
+    .switch input:checked + .slider::before { transform: translateX(20px); background: #fff; }
+
+    .divider { height: 1px; background: var(--color-border-subtle); }
+    .linkbtn { -webkit-app-region: no-drag; border: 1px solid var(--color-border-default); background: transparent; color: var(--color-text-secondary); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); font-size: var(--text-xs); cursor: pointer; transition: all var(--duration-fast); }
+    .linkbtn:hover { color: var(--color-text-primary); border-color: var(--color-accent); }
+
+    .footer { padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border-subtle); display: flex; align-items: center; gap: var(--space-3); }
+    .saved-tip { flex: 1; font-size: var(--text-sm); color: var(--color-success); opacity: 0; transform: translateY(4px); transition: opacity var(--duration-normal), transform var(--duration-normal) var(--easing-out); }
+    .saved-tip.show { opacity: 1; transform: translateY(0); }
+    .save-btn { border: none; background: linear-gradient(135deg, var(--color-accent), var(--color-accent-hover)); color: #fff; font-weight: 700; font-size: var(--text-base); padding: var(--space-3) var(--space-6); border-radius: var(--radius-md); cursor: pointer; box-shadow: 0 4px 14px rgba(244,165,155,.45); transition: transform var(--duration-fast) var(--easing-spring), box-shadow var(--duration-fast); }
+    .save-btn:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 8px 22px rgba(244,165,155,.6); }
+    .save-btn:active { transform: scale(.97); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="titlebar">
+      <img class="logo" src="../../assets/icon.png" alt="" />
+      <h1>普罗特爱喝水</h1>
+      <button class="x" id="closeBtn" title="关闭">✕</button>
+    </div>
+
+    <div class="content">
+      <div class="dash">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 96 96" width="96" height="96">
+            <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4a59b"/><stop offset="1" stop-color="#ec8d83"/></linearGradient></defs>
+            <circle class="rtrack" cx="48" cy="48" r="38" />
+            <circle class="rbar" id="rbar" cx="48" cy="48" r="38" />
+          </svg>
+          <div class="ring-center"><div class="ml" id="ringMl">0</div><div class="of" id="ringOf">/ 2500ml</div></div>
+        </div>
+        <div class="dash-right">
+          <div class="stat-big"><span id="todayMl">0</span><span class="u">ml</span></div>
+          <div class="stat-sub" id="todaySub">今日目标 2500ml</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>近 30 天完成率 <span class="legend">珊瑚色=达标 · 虚线=100%</span></h2>
+        <svg id="chart" viewBox="0 0 400 96" preserveAspectRatio="none"></svg>
+      </div>
+
+      <div class="field">
+        <div><label>每日目标</label><div class="hint">一天想喝多少水</div></div>
+        <div class="pair"><input type="number" id="goal" min="200" max="8000" step="100" /> <span class="unit">ml</span></div>
+      </div>
+      <div class="field">
+        <div><label>快捷喝水量</label><div class="hint">浮窗上的两个快捷按钮</div></div>
+        <div class="pair"><input type="number" id="p1" min="50" max="2000" step="50" /> <span>/</span> <input type="number" id="p2" min="50" max="2000" step="50" /> <span class="unit">ml</span></div>
+      </div>
+      <div class="field">
+        <div><label>提醒间隔</label><div class="hint">每隔多久提醒一次</div></div>
+        <div class="pair"><input type="number" id="interval" min="1" max="600" /> <span class="unit">分钟</span></div>
+      </div>
+      <div class="field">
+        <div><label>活跃时段</label><div class="hint">只在这个区间内提醒</div></div>
+        <div class="pair"><input type="time" id="workStart" /> <span>—</span> <input type="time" id="workEnd" /></div>
+      </div>
+      <div class="field">
+        <div><label>稍后提醒</label><div class="hint">点「稍后」后多久再提醒</div></div>
+        <div class="pair"><input type="number" id="snooze" min="1" max="120" /> <span class="unit">分钟</span></div>
+      </div>
+      <div class="field">
+        <div><label>浮窗自动关闭</label><div class="hint">无操作多少秒后收起喝水面板</div></div>
+        <div class="pair"><input type="number" id="autoDismiss" min="5" max="120" /> <span class="unit">秒</span></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field">
+        <div><label>提示音</label><div class="hint">提醒/喝水时播放</div></div>
+        <label class="switch"><input type="checkbox" id="sound" /><span class="slider"></span></label>
+      </div>
+      <div class="field">
+        <div><label>开机自启</label><div class="hint">登录系统时自动运行</div></div>
+        <label class="switch"><input type="checkbox" id="autoLaunch" /><span class="slider"></span></label>
+      </div>
+      <div class="field">
+        <div><label>桌面宠物</label><div class="hint">位置乱了可重置 / 今日喝水量清零</div></div>
+        <div class="pair"><button class="linkbtn" id="resetPos">重置位置</button><button class="linkbtn" id="resetToday">今日清零</button></div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="saved-tip" id="savedTip">已保存 ✓</div>
+      <button class="save-btn" id="saveBtn">保存设置</button>
+    </div>
+  </div>
+  <script src="settings.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "name": "water-reminder",
+  "version": "2.0.0",
+  "description": "普罗特爱喝水 - 桌面宠物喝水提醒小助手",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.sandbox.waterreminder",
+    "productName": "普罗特爱喝水",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "!assets/pet/stage2/**",
+      "!assets/process_assets.py",
+      "!assets/make_icon.py"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    }
+  }
+}
